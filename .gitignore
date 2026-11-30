@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+*.cer
+*.key
+logs/
+local-inputs/
+input-data/
+data/local/
+.venv/
+**/__pycache__/
+.pytest_cache/

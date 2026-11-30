@@ -1,0 +1,55 @@
+// Execute only against the dedicated aggregate-only database.
+// Set to true only after the optional source has separate privacy approval.
+let include_optional = false;
+let eligible_day = startofday(now() - 2d);
+let target_week = eligible_day - (((toint(dayofweek(eligible_day) / 1d) + 6) % 7) * 1d) - 7d;
+let prior_week = target_week - 7d;
+let sources = datatable(Source:string, Optional:bool)[
+    "CloudAppEvents", false,
+    "MicrosoftPurviewInformationProtection", false,
+    "SecurityAlert", false,
+    "DataSecurityEvents", true
+];
+let published = materialize(
+    AdvisorWeeklyEvidenceV1
+    | where WeekStart in (target_week, prior_week)
+    | where Source in ("CloudAppEvents", "MicrosoftPurviewInformationProtection", "SecurityAlert")
+        or (include_optional and Source == "DataSecurityEvents")
+    | summarize Rows=count(), Coverage=take_any(Coverage), Volume=take_any(Volume),
+                Correlation=take_any(Correlation) by Source, WeekStart
+);
+let current = published
+    | where WeekStart == target_week
+    | project Source, Rows, Coverage, Volume, Correlation;
+let prior = published
+    | where WeekStart == prior_week
+    | project Source, PriorRows=Rows;
+sources
+| join kind=leftouter current on Source
+| join kind=leftouter prior on Source
+| extend Rows=coalesce(Rows, 0), PriorRows=coalesce(PriorRows, 0)
+| extend ValidComplete =
+    Coverage == "complete"
+    and Volume in ("zero", "suppressed", "10-19", "20-49", "50-99", "100+")
+    and (
+        (Source != "SecurityAlert" and Correlation == "not_applicable")
+        or (Source == "SecurityAlert" and Correlation in ("unverified", "withheld"))
+        or (Source == "SecurityAlert" and Correlation == "observed"
+            and Volume in ("20-49", "50-99", "100+"))
+    )
+| extend ValidPartial = Coverage == "partial" and isempty(Volume) and isempty(Correlation)
+| extend Status = case(
+    Optional and not(include_optional), "disabled",
+    Rows > 1, "invalid",
+    Rows == 0 and PriorRows > 1, "invalid",
+    Rows == 0 and PriorRows == 1, "stale",
+    Rows == 0, "missing",
+    ValidPartial, "partial",
+    not(ValidComplete), "invalid",
+    Volume == "zero", "zero",
+    "available"
+)
+| project Source, WeekStart=target_week, WeekEndExclusive=target_week + 7d, Status,
+          Volume=iff(Status == "available", Volume, ""),
+          Correlation=iff(Status in ("available", "zero"), Correlation, "")
+| order by Source asc

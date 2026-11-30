@@ -1,0 +1,15 @@
+// Synthetic input. Run this immediately before read-weekly.kql in a lab.
+// Expected default results:
+// CloudAppEvents: zero; MicrosoftPurviewInformationProtection: stale;
+// SecurityAlert: available, 20-49, observed; DataSecurityEvents: disabled.
+let fixture_day = startofday(now() - 2d);
+let fixture_week = fixture_day - (((toint(dayofweek(fixture_day) / 1d) + 6) % 7) * 1d) - 7d;
+let AdvisorWeeklyEvidenceV1 = union
+    (print WeekStart=fixture_week, Source="CloudAppEvents", Coverage="complete",
+           Volume="zero", Correlation="not_applicable"),
+    (print WeekStart=fixture_week - 7d, Source="MicrosoftPurviewInformationProtection",
+           Coverage="complete", Volume="10-19", Correlation="not_applicable"),
+    (print WeekStart=fixture_week, Source="SecurityAlert", Coverage="complete",
+           Volume="20-49", Correlation="observed"),
+    (print WeekStart=fixture_week, Source="DataSecurityEvents", Coverage="complete",
+           Volume="10-19", Correlation="not_applicable");
