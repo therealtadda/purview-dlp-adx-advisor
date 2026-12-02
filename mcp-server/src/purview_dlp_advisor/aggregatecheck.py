@@ -60,7 +60,7 @@ def validate_row(payload: str, *, now: datetime, allow_optional: bool = False) -
         start = datetime.strptime(week, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     except ValueError:
         _invalid()
-    if start.weekday() != 0 or now.astimezone(UTC) < start + timedelta(days=9):
+    if start.weekday() != 0 or now.astimezone(UTC) - start < timedelta(days=9):
         _invalid()
     if source not in SOURCES and not (
         allow_optional and source == "DataSecurityEvents"

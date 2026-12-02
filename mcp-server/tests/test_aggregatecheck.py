@@ -34,6 +34,7 @@ def test_complete_and_partial_rows() -> None:
     [
         {"WeekStart": "2026-01-06T00:00:00Z"},
         {"WeekStart": "2026-01-12T00:00:00Z"},
+        {"WeekStart": "9999-12-27T00:00:00Z"},
         {"WeekStart": "2026-01-05"},
         {"Source": "unknown"},
         {"Source": "DataSecurityEvents"},
@@ -55,6 +56,13 @@ def test_optional_source_requires_explicit_approval() -> None:
     with pytest.raises(InvalidAggregate):
         validate_row(row, now=NOW)
     validate_row(row, now=NOW, allow_optional=True)
+
+
+def test_week_becomes_eligible_after_nine_days() -> None:
+    row = json.dumps(ROW)
+    with pytest.raises(InvalidAggregate):
+        validate_row(row, now=datetime(2026, 1, 13, 23, 59, 59, tzinfo=UTC))
+    validate_row(row, now=NOW)
 
 
 @pytest.mark.parametrize(
@@ -84,3 +92,11 @@ def test_cli_checks_input_without_publishing_or_echoing() -> None:
     )
     assert invalid.returncode != 0
     assert "must-not-echo" not in invalid.stderr + invalid.stdout
+    future = subprocess.run(
+        command,
+        input=json.dumps({**ROW, "WeekStart": "9999-12-27T00:00:00Z"}),
+        text=True,
+        capture_output=True,
+    )
+    assert future.returncode != 0
+    assert future.stderr.strip() == "Invalid aggregate row; nothing was published."

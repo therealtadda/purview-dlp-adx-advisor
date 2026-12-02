@@ -31,6 +31,10 @@ errors; they do not prove source coverage or privacy.
 
 ### Local validation record
 
+This is a historical record for the candidate described below, not evidence
+that later changes passed the same checks. Rerun the relevant checks for each
+new candidate.
+
 On 2026-11-27, the candidate based on `4285dac` was checked on Windows 11
 Enterprise x64, Python 3.12.10, uv 0.12.23 and Node 27.0.0-alpha.0.0.0.
 `UV_PROJECT_ENVIRONMENT` pointed to a new session-owned virtual environment,
@@ -111,9 +115,10 @@ This run used the exact recorded image digest, not a newly resolved `latest`
 tag, with the same localhost-only binding, 4 GB limit and synthetic-only
 database. The container was stopped and automatically removed, and port 8080
 was verified free afterward. Temporary LTS download/extraction files were
-removed after validation. Python inputs were unchanged, so the existing fresh
-install and Python check results remain applicable. Local Node LTS validation
-does not establish Linux/macOS portability or replace unavailable hosted CI.
+removed after validation. Python inputs were unchanged for that candidate, so
+the existing fresh install and Python check results remained applicable to it.
+Local Node LTS validation does not establish Linux/macOS portability or replace
+unavailable hosted CI.
 
 Remaining POC gates are the separately approved tenant lab:
 end-to-end publication/recovery, effective identity and denial of

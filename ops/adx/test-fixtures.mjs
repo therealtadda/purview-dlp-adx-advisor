@@ -3,6 +3,13 @@ import { fileURLToPath } from "node:url";
 
 const directory = new URL("./", import.meta.url);
 const expectedFields = ["Source", "WeekStart", "WeekEndExclusive", "Status", "Volume", "Correlation"];
+const expectedTests = new Set([
+  ...[0, 1, 9, 10, 19, 20, 49, 50, 99, 100].map((n) => `band ${n}`),
+  "event dedup and suppression", "event threshold", "confirmed zero", "incomplete coverage",
+  "missing event id", "exact allowlist and dedup", "join key/time and both cohort thresholds",
+  "empty allowlist fails closed", "unverified link does not erase alerts",
+  "invalid alert window", "missing alert id",
+]);
 
 export function primaryRows(response) {
   if (!Array.isArray(response?.Tables) || response.Tables.length < 2) {
@@ -31,23 +38,35 @@ export function primaryRows(response) {
 
 export function checkSource(response) {
   const { columns, rows } = primaryRows(response);
-  if (columns.join(",") !== "Test,Passed" || rows.length !== 21 ||
-      new Set(rows.map((row) => row.Test)).size !== 21 ||
-      rows.some((row) => typeof row.Test !== "string" || row.Passed !== true)) {
+  if (columns.join(",") !== "Test,Passed" || rows.length !== expectedTests.size ||
+      new Set(rows.map((row) => row.Test)).size !== expectedTests.size ||
+      rows.some((row) => !expectedTests.has(row.Test) || row.Passed !== true)) {
     throw new Error("Source fixture assertions failed or are incomplete");
   }
 }
 
-export function checkReader(response, expected) {
+function targetWeek(timestamp) {
+  const now = new Date(timestamp);
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 2));
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7) - 7);
+  return day.getTime();
+}
+
+export function checkReader(response, expected, queryTimes) {
   const { columns, rows } = primaryRows(response);
+  const weeks = new Set(queryTimes.map(targetWeek));
   if (columns.join(",") !== expectedFields.join(",") || rows.length !== 4 ||
       new Set(rows.map((row) => row.Source)).size !== 4) {
     throw new Error("Reader fixture returned an unexpected schema or row count");
   }
+  const weekStart = Date.parse(rows[0].WeekStart);
   for (const row of rows) {
     const values = expected[row.Source];
+    const start = Date.parse(row.WeekStart);
+    const end = Date.parse(row.WeekEndExclusive);
     if (!values || [row.Status, row.Volume, row.Correlation].some((value, i) => value !== values[i]) ||
-        typeof row.WeekStart !== "string" || typeof row.WeekEndExclusive !== "string") {
+        typeof row.WeekStart !== "string" || typeof row.WeekEndExclusive !== "string" ||
+        !weeks.has(start) || start !== weekStart || end !== start + 7 * 24 * 60 * 60 * 1000) {
       throw new Error("Reader fixture returned an unexpected result");
     }
   }
@@ -93,7 +112,9 @@ async function main() {
     const input = transform
       ? `${fixture.replace("let AdvisorWeeklyEvidenceV1 = union", "let BaseEvidence = union")}\nlet AdvisorWeeklyEvidenceV1 = ${transform};`
       : fixture;
-    checkReader(await query(`${input}\n${queryText}`), expected);
+    const started = Date.now();
+    const result = await query(`${input}\n${queryText}`);
+    checkReader(result, expected, [started, Date.now()]);
     console.log(`PASS ${name}`);
   }
   console.log("PASS source assertions");

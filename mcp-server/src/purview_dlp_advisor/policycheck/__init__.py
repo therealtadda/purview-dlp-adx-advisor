@@ -1,1 +1,1 @@
-"""Policy and evidence validation command."""
+"""Placeholder for future policy and evidence validation."""

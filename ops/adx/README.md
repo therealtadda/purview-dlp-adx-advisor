@@ -2,7 +2,8 @@
 
 The fixture runner sends only repository-provided synthetic queries to
 `http://127.0.0.1:8080`; it cannot connect to a tenant. It checks query status,
-the source assertions and reader schema/results, and exits nonzero on errors.
+the named source assertions, reader schema, states and eligible week, and exits
+nonzero on errors.
 Use a supported Node.js LTS release with built-in `fetch`. Windows x64 Node
 v26.13.1 LTS passed the runner and engine checks; see the
 [validation record](../../docs/testing-troubleshooting.md#supported-node-lts-confirmation).
